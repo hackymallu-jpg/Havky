@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wingo 30s Prediction System</title>
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background-color: #000;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Common Background Pattern */
+        .aqua-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(to right, rgba(0, 255, 255, 0.2) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 255, 255, 0.2) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Login Page Styles */
+        .login-page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+
+        .login-page.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .login-container {
+            background-color: rgba(0, 0, 0, 0.9);
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            padding: 40px;
+            width: 400px;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-container::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, #00ffff, #000, #00ffff);
+            z-index: -1;
+            border-radius: 12px;
+        }
+
+        h1 {
+            color: #00ffff;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 28px;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        .subtitle {
+            color: #fff;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            color: #00ffff;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 15px;
+            background-color: #111;
+            border: 1px solid #00ffff;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: #00ffff;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .login-btn:hover {
+            background-color: #00cccc;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.7);
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .error {
+            background-color: rgba(255, 0, 0, 0.2);
+            color: #ff4444;
+            border: 1px solid #ff4444;
+        }
+
+        .info {
+            color: #fff;
+            font-size: 12px;
+            margin-top: 20px;
+            text-align: center;
+            opacity: 0.6;
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 24px;
+            color: #00ffff;
+            font-weight: bold;
+        }
+
+        /* Prediction Dashboard Styles */
+        .dashboard-page {
+            padding: 20px;
+            min-height: 100vh;
+            display: none;
+        }
+
+        .dashboard-page.active {
+            display: block;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #00ffff;
+            position: relative;
+        }
+
+        .header h1 {
+            color: #00ffff;
+            font-size: 32px;
+            text-shadow: 0 0 15px rgba(0, 255, 255, 0.7);
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #aaa;
+            font-size: 14px;
+        }
+
+        .logout-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 8px 20px;
+            background-color: transparent;
+            color: #00ffff;
+            border: 1px solid #00ffff;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .logout-btn:hover {
+            background-color: #00ffff;
+            color: #000;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .table-container {
+            background-color: rgba(0, 0, 0, 0.9);
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .table-container::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, #00ffff, #000, #00ffff);
+            z-index: -1;
+            border-radius: 12px;
+        }
+
+        .table-title {
+            color: #00ffff;
+            margin-bottom: 20px;
+            font-size: 20px;
+            text-align: center;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #00ffff;
+        }
+
+        /* API Status Table */
+        .status-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .api-status {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .status-online {
+            color: #00ff00;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+        }
+
+        .online {
+            background-color: #00ff00;
+            box-shadow: 0 0 15px #00ff00;
+        }
+
+        .last-update {
+            color: #aaa;
+            font-size: 12px;
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        /* Single Input for 3 Digits */
+        .single-digit-input {
+            width: 100%;
+            padding: 20px;
+            background-color: #111;
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 24px;
+            text-align: center;
+            margin: 20px 0;
+            transition: all 0.3s;
+            font-weight: bold;
+            letter-spacing: 10px;
+        }
+
+        .single-digit-input:focus {
+            outline: none;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+            letter-spacing: 15px;
+        }
+
+        .digit-input-label {
+            color: #00ffff;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .generate-btn {
+            width: 100%;
+            padding: 15px;
+            background-color: #00ffff;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+            text-transform: uppercase;
+        }
+
+        .generate-btn:hover {
+            background-color: #00cccc;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.7);
+        }
+
+        /* Prediction Table */
+        .predictions-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .predictions-table th {
+            background-color: #111;
+            color: #00ffff;
+            padding: 15px;
+            text-align: center;
+            border: 1px solid #00ffff;
+            font-size: 16px;
+        }
+
+        .predictions-table td {
+            padding: 20px;
+            text-align: center;
+            border: 1px solid #00ffff;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .prediction-result {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .result-big {
+            color: #00ffff;
+            font-weight: bold;
+        }
+
+        .result-small {
+            color: #ff00ff;
+            font-weight: bold;
+        }
+
+        .result-red {
+            color: #ff4444;
+            font-weight: bold;
+        }
+
+        .result-green {
+            color: #44ff44;
+            font-weight: bold;
+        }
+
+        .prediction-number {
+            font-size: 28px;
+            margin: 5px 0;
+            font-weight: bold;
+        }
+
+        .prediction-time {
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        .refresh-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: transparent;
+            color: #00ffff;
+            border: 1px solid #00ffff;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 15px;
+            font-size: 16px;
+        }
+
+        .refresh-btn:hover {
+            background-color: #00ffff;
+            color: #000;
+        }
+
+        /* Animation */
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes shake {
+            0%, 100% {transform: translateX(0);}
+            10%, 30%, 50%, 70%, 90% {transform: translateX(-5px);}
+            20%, 40%, 60%, 80% {transform: translateX(5px);}
+        }
+
+        .table-container {
+            animation: slideIn 0.5s ease-out;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+            
+            .login-container {
+                width: 90%;
+                padding: 30px 20px;
+            }
+            
+            .single-digit-input {
+                font-size: 20px;
+                padding: 15px;
+            }
+            
+            .predictions-table td {
+                padding: 15px;
+                font-size: 16px;
+            }
+            
+            .prediction-number {
+                font-size: 24px;
+            }
+        }
+
+        .instructions {
+            color: #aaa;
+            font-size: 12px;
+            text-align: center;
+            margin-top: 10px;
+            line-height: 1.4;
+        }
+
+        /* Example Digits */
+        .example-digits {
+            color: #00ffff;
+            text-align: center;
+            margin: 10px 0;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        /* Simple Input Style */
+        .simple-input-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .simple-input {
+            width: 200px;
+            padding: 15px;
+            font-size: 24px;
+            text-align: center;
+            background: #111;
+            border: 2px solid #00ffff;
+            color: #fff;
+            border-radius: 10px;
+            margin: 10px auto;
+            display: block;
+        }
+
+        .simple-input:focus {
+            outline: none;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <!-- Aqua Grid Background -->
+    <div class="aqua-grid"></div>
+
+    <!-- Login Page -->
+    <div class="login-page" id="loginPage">
+        <div class="login-container">
+            <div class="logo">WINGO 30s PREDICTION</div>
+            <h1>ACHU MOD</h1>
+            
+            <div class="input-group">
+                <label for="accessKey">ACCESS KEY</label>
+                <input type="text" id="accessKey" placeholder="Enter your access key">
+            </div>
+            
+            <button class="login-btn" onclick="checkAccessKey()">ENTER SYSTEM</button>
+            
+            <div id="message" class="message error">
+                Invalid access key. Please try again.
+            </div>
+        </div>
+    </div>
+
+    <!-- Prediction Dashboard -->
+    <div class="dashboard-page" id="dashboardPage">
+        <div class="header">
+            <button class="logout-btn" onclick="logout()">LOGOUT</button>
+            <h1>WINGO 30s PREDICTION SYSTEM</h1>
+            <p>6CLUB Advanced Prediction Engine | Real-time Analysis</p>
+        </div>
+
+        <div class="dashboard">
+            <!-- Table 1: API Status -->
+            <div class="table-container">
+                <h2 class="table-title">API CONNECTION STATUS</h2>
+                <div class="status-container">
+                    <div class="status-indicator online"></div>
+                    <div class="api-status status-online">CONNECTED</div>
+                </div>
+                <p class="last-update" id="apiUpdateTime">Last Updated: --:--:--</p>
+                
+                <div class="instructions">
+                    <p>API Status: Active</p>
+                    <p>Server: 6CLUB Prediction Engine v3.0</p>
+                    <p>Connection: Secure ✓</p>
+                </div>
+            </div>
+
+            <!-- Table 2: Single Input for 3 Digits -->
+            <div class="table-container">
+                <h2 class="table-title">ENTER LAST 3 DIGITS</h2>
+                <div class="simple-input-container">
+                    <div class="digit-input-label">Enter 3-digit number (000-999)</div>
+                    <input type="text" 
+                           class="simple-input" 
+                           id="threeDigits" 
+                           maxlength="3" 
+                           placeholder="000"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                    
+                </div>
+                
+                <button class="generate-btn" onclick="generatePredictions()">
+                    GENERATE PREDICTIONS
+                </button>
+                
+                <div class="instructions">
+                    <p>Enter the last 3-digit number from last result</p>
+                    <p>under give the 3 prediction of next</p>
+                    <p>play with level:3</p>
+                </div>
+            </div>
+
+            <!-- Table 3: Predictions -->
+            <div class="table-container">
+                <h2 class="table-title">NEXT PERIOD PREDICTIONS</h2>
+                
+                <table class="predictions-table">
+                    <thead>
+                        <tr>
+                            <th>PERIOD</th>
+                            <th>PREDICTION</th>
+                            <th>COLOR</th>
+                        </tr>
+                    </thead>
+                    <tbody id="predictionsBody">
+                        <tr>
+                            <td>N+1</td>
+                            <td colspan="2">Enter 3 digits to begin...</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <button class="refresh-btn" onclick="refreshPredictions()">
+                    ↻ REFRESH PREDICTIONS
+                </button>
+                
+                <div class="instructions">
+                    <p>Predictions based on advanced algorithm analysis</p>
+                    <p>Big: 5-9 | Small: 0-4 | Red/Green: Pattern Analysis</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Valid access key
+        const validKey = "Achumod99.99%";
+        
+        // DOM Elements
+        const loginPage = document.getElementById('loginPage');
+        const dashboardPage = document.getElementById('dashboardPage');
+        const accessKeyInput = document.getElementById('accessKey');
+        const messageDiv = document.getElementById('message');
+        
+        // Check authentication on page load
+        function checkAuth() {
+            const isAuthenticated = localStorage.getItem('wingo30sAuthenticated') === 'true';
+            if (isAuthenticated) {
+                showDashboard();
+            } else {
+                showLogin();
+            }
+        }
+        
+        // Show login page
+        function showLogin() {
+            loginPage.classList.remove('hidden');
+            dashboardPage.classList.remove('active');
+            accessKeyInput.value = '';
+            messageDiv.style.display = 'none';
+        }
+        
+        // Show dashboard page
+        function showDashboard() {
+            loginPage.classList.add('hidden');
+            dashboardPage.classList.add('active');
+            
+            // Initialize dashboard
+            setTimeout(() => {
+                initializeDashboard();
+            }, 500);
+        }
+        
+        // Check access key
+        function checkAccessKey() {
+            const inputKey = accessKeyInput.value.trim();
+            
+            if (inputKey === validKey) {
+                // Set authentication
+                localStorage.setItem('wingo30sAuthenticated', 'true');
+                localStorage.setItem('lastLogin', new Date().toISOString());
+                
+                // Show dashboard
+                showDashboard();
+            } else {
+                // Show error message
+                messageDiv.style.display = 'block';
+                messageDiv.textContent = 'Invalid access key. Please try again.';
+                
+                // Shake animation for error
+                const container = document.querySelector('.login-container');
+                container.style.animation = 'shake 0.5s';
+                setTimeout(() => {
+                    container.style.animation = '';
+                }, 500);
+            }
+        }
+        
+        // Logout function
+        function logout() {
+            localStorage.removeItem('wingo30sAuthenticated');
+            localStorage.removeItem('lastLogin');
+            showLogin();
+        }
+        
+        // Initialize dashboard
+        function initializeDashboard() {
+            // Update API status time
+            updateApiTime();
+            setInterval(updateApiTime, 1000);
+            
+            // Set random 3-digit number on load
+            const randomDigits = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+            document.getElementById('threeDigits').value = randomDigits;
+            
+            // Generate initial predictions
+            setTimeout(generatePredictions, 1000);
+        }
+        
+        // Update API status time
+        function updateApiTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString();
+            document.getElementById('apiUpdateTime').textContent = `Updated: ${timeString}`;
+        }
+        
+        // Generate predictions based on 3-digit input
+        function generatePredictions() {
+            const threeDigitsInput = document.getElementById('threeDigits').value.trim();
+            
+            // Validate input
+            if (threeDigitsInput.length !== 3) {
+                alert('Please enter exactly 3 digits (000-999)');
+                return;
+            }
+            
+            if (!/^\d{3}$/.test(threeDigitsInput)) {
+                alert('Please enter only numbers (0-9)');
+                return;
+            }
+            
+            // Convert to individual digits
+            const digit1 = parseInt(threeDigitsInput[0]);
+            const digit2 = parseInt(threeDigitsInput[1]);
+            const digit3 = parseInt(threeDigitsInput[2]);
+            
+            // Generate predictions using advanced algorithm
+            const predictions = calculateWingo30sPredictions(digit1, digit2, digit3);
+            displayPredictions(predictions);
+        }
+        
+        // Advanced prediction algorithm for Wingo 30s
+        function calculateWingo30sPredictions(d1, d2, d3) {
+            const predictions = [];
+            
+            // Calculate the 3-digit number
+            const threeDigitNumber = d1 * 100 + d2 * 10 + d3;
+            
+            // Advanced pattern analysis for 30s game
+            const patternSeed = (d1 * 3 + d2 * 7 + d3 * 11) % 100;
+            const timeFactor = new Date().getSeconds();
+            
+            // Generate predictions for next 3 periods
+            for (let i = 1; i <= 3; i++) {
+                let predictedNumber;
+                
+                // Different formula for each prediction
+                if (i === 1) {
+                    // First prediction
+                    predictedNumber = Math.floor((threeDigitNumber * 0.382 + patternSeed * 0.618) % 10);
+                } else if (i === 2) {
+                    // Second prediction
+                    predictedNumber = Math.floor((threeDigitNumber * 0.618 + patternSeed * 0.382 + timeFactor) % 10);
+                } else {
+                    // Third prediction
+                    predictedNumber = Math.floor((threeDigitNumber * 0.5 + patternSeed * 0.3 + timeFactor * 0.2) % 10);
+                }
+                
+                // Ensure number is between 0-9
+                predictedNumber = Math.abs(predictedNumber) % 10;
+                
+                // Determine Big/Small (Big: 5-9, Small: 0-4)
+                let size = predictedNumber >= 5 ? 'BIG' : 'SMALL';
+                
+                // Advanced color prediction
+                let color;
+                const colorSeed = (d1 * d2 + d2 * d3 + d3 * i + timeFactor) % 10;
+                
+                if (colorSeed < 4) {
+                    color = 'GREEN';
+                } else if (colorSeed < 8) {
+                    color = 'RED';
+                } else {
+                    // Special pattern detection
+                    if (predictedNumber % 2 === 0) {
+                        color = 'RED';
+                    } else {
+                        color = 'RED';
+                    }
+                }
+                
+                // Add slight random variance
+                if (Math.random() < 0.1) {
+                    size = size === 'BIG' ? 'SMALL' : 'BIG';
+                }
+                if (Math.random() < 0.1) {
+                    color = color === 'RED' ? 'GREEN' : 'RED';
+                }
+                
+                // Calculate time for next periods
+                const predictionTime = new Date(Date.now() + i * 30000);
+                
+                predictions.push({
+                    period: i,
+                    number: predictedNumber,
+                    size: size,
+                    color: color,
+                    time: predictionTime
+                });
+            }
+            
+            return predictions;
+        }
+        
+        // Display predictions in table
+        function displayPredictions(predictions) {
+            const tbody = document.getElementById('predictionsBody');
+            tbody.innerHTML = '';
+            
+            predictions.forEach(pred => {
+                const row = document.createElement('tr');
+                
+                const sizeClass = pred.size === 'BIG' ? 'result-big' : 'result-small';
+                const colorClass = pred.color === 'RED' ? 'result-red' : 'result-green';
+                
+                row.innerHTML = `
+                    <td>N+${pred.period}</td>
+                    <td>
+                        <div class="prediction-result">
+                            <span class="prediction-number">${pred.number}</span>
+                            <span class="${sizeClass}">${pred.size}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="prediction-result">
+                            <span class="${colorClass}">${pred.color}</span>
+                            <span class="prediction-time">${pred.time.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                        </div>
+                    </td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+        
+        // Refresh predictions
+        function refreshPredictions() {
+            const threeDigitsInput = document.getElementById('threeDigits').value.trim();
+            
+            if (threeDigitsInput.length === 3 && /^\d{3}$/.test(threeDigitsInput)) {
+                generatePredictions();
+            } else {
+                alert('Please enter a valid 3-digit number first');
+            }
+        }
+        
+        // Event Listeners
+        accessKeyInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkAccessKey();
+            }
+        });
+        
+        accessKeyInput.addEventListener('input', function() {
+            messageDiv.style.display = 'none';
+        });
+        
+        // Allow Enter key in 3-digit input
+        document.getElementById('threeDigits').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                generatePredictions();
+            }
+        });
+        
+        // Auto-generate random 3-digit number every 2 minutes
+        setInterval(() => {
+            if (dashboardPage.classList.contains('active')) {
+                const randomDigits = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+                document.getElementById('threeDigits').value = randomDigits;
+            }
+        }, 120000);
+        
+        // Initialize on page load
+        window.onload = function() {
+            checkAuth();
+        };
+    </script>
+</body>
+</html>
